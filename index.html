@@ -405,8 +405,8 @@ tr.done td{background:#F6FAF8;color:var(--mut)}tr.noshow td{background:var(--amb
       </div>
       <div class="kpis" id="st-kpi"></div>
       <div class="g2">
-        <div><h4 style="margin:6px 0 8px;font-size:15px">各院區</h4><div class="tw"><table><thead><tr><th>院區</th><th>預約</th><th>報到</th><th>報到率</th><th>取消</th><th>未回診</th></tr></thead><tbody id="st-clinic-body"></tbody></table></div></div>
-        <div><h4 style="margin:6px 0 8px;font-size:15px">各醫師</h4><div class="tw"><table><thead><tr><th>院區 / 醫師</th><th>預約</th><th>報到</th><th>報到率</th><th>取消</th><th>未回診</th></tr></thead><tbody id="st-doc-body"></tbody></table></div></div>
+        <div><h4 style="margin:6px 0 8px;font-size:15px">各院區</h4><div class="tw"><table><thead><tr><th>院區</th><th>預約</th><th>報到</th><th>報到率</th><th>待報到</th><th>取消</th><th>未回診</th></tr></thead><tbody id="st-clinic-body"></tbody></table></div></div>
+        <div><h4 style="margin:6px 0 8px;font-size:15px">各醫師</h4><div class="tw"><table><thead><tr><th>院區 / 醫師</th><th>預約</th><th>報到</th><th>報到率</th><th>待報到</th><th>取消</th><th>未回診</th></tr></thead><tbody id="st-doc-body"></tbody></table></div></div>
       </div>
     </div>
     <div class="card">
@@ -1247,7 +1247,7 @@ function renderList() {
     var line = (b.status === '取消-LINE' || b.lineReply === '取消') ? '<span class="pill red">LINE 取消</span>' : b.lineReply === '確認' ? '<span class="pill ok">已確認</span>' : b.lineReply === '改約' ? '<span class="pill swp" title="民眾在 LINE 異動通知選了「需另改約日期」，請回電安排">📞 要求改約</span>' : b.status === '取消-電話' ? '<span class="pill red">電話取消</span>' : b.pushed ? '<span class="pill amb">未回覆</span>' : b.bound ? '<span class="pill grey">待提醒</span>' : '<span class="pill grey">未綁定</span>';
     var st, ops, det = '<button class="obtn" onclick="openDetail(' + i + ')">詳細</button>', del = '<button class="obtn del" onclick="openDelete(' + i + ')" title="整筆刪除（不可復原）">🗑</button>';
     if (b.status === '已報到') { st = '<span class="pill done">已報到 ' + (b.checkedAt || '').slice(11) + '</span>'; ops = det; }
-    else if (cancelled) { st = '<div class="stx red">ⓘ 已取消 ' + (b.cancelAt || '').slice(5) + ' · ' + (b.status === '取消-LINE' ? '民眾 LINE 取消 · 名額已釋出' : '櫃檯 ' + esc(b.cancelBy) + ' 登記') + '</div>'; ops = '<button class="obtn red" onclick="fillFrom(' + i + ')">候補遞補</button> <button class="obtn" onclick="opRestore(' + i + ')">復原</button>'; }
+    else if (cancelled) { st = '<div class="stx red">ⓘ 已取消 ' + (b.cancelAt || '').slice(5) + ' · ' + (b.status === '取消-LINE' ? '民眾 LINE 取消 · 名額已釋出' : b.status === '取消-展望' ? '展望端取消（EIP 回寫）' : '櫃檯 ' + esc(b.cancelBy) + ' 登記') + '</div>'; ops = '<button class="obtn red" onclick="fillFrom(' + i + ')">候補遞補</button> <button class="obtn" onclick="opRestore(' + i + ')">復原</button>'; }
     else if (b.status === '未回診') { st = '<span class="pill amb">未回診</span>'; ops = '<button class="obtn" onclick="openEdit(' + i + ')">修改</button> ' + det; }
     else if (isLate) { st = '<span class="pill amb">逾時未到' + (late < 9999 ? '（已過 ' + late + ' 分）' : '') + '</span>'; ops = '<button class="obtn" onclick="openEdit(' + i + ')">修改</button> <button class="obtn red" onclick="opCancel(' + i + ')">取消</button>'; }
     else { st = '<span class="pill grey">待報到</span>'; ops = '<button class="obtn" onclick="openEdit(' + i + ')">修改</button> <button class="obtn red" onclick="opCancel(' + i + ')">取消</button>'; }
@@ -1481,10 +1481,10 @@ function stPreset(n) { var t = new Date(S.today + 'T00:00:00'); var f = new Date
 function loadStats() {
   get({ action:'getStats', clinicCode:document.getElementById('st-clinic').value, from:document.getElementById('st-from').value, to:document.getElementById('st-to').value }, function(d) {
     if (d.error) return toast(d.error, 'err');
-    var s = d.summary; var base = s.total - s.cancelLine - s.cancelPhone; var rate = base ? Math.round(s.checked / base * 100) : 0;
+    var s = d.summary; s.cancelHis = s.cancelHis || 0; var base = s.total - s.cancelLine - s.cancelPhone - s.cancelHis; var rate = base ? Math.round(s.checked / base * 100) : 0;
     document.getElementById('st-kpi').innerHTML =
       kpi('預約總數', s.total) + kpi('電話預約', s.phone) + (s.web ? kpi('網路預約', s.web) : '') + kpi('回診預約', s.revisit) + kpi('已報到', s.checked, true) + kpi('報到率', rate + '%', true) +
-      kpi('待報到', s.pending) + kpi('取消（LINE）', s.cancelLine) + kpi('取消（電話）', s.cancelPhone) + kpi('未回診', s.noShow) + kpi('LINE 已提醒', s.pushed) + kpi('LINE 確認會來', s.confirmed);
+      kpi('待報到', s.pending) + kpi('取消（LINE）', s.cancelLine) + kpi('取消（電話）', s.cancelPhone) + kpi('取消（展望）', s.cancelHis) + kpi('未回診', s.noShow) + kpi('LINE 已提醒', s.pushed) + kpi('LINE 確認會來', s.confirmed);
     document.getElementById('st-clinic-body').innerHTML = tableRows(d.byClinic);
     document.getElementById('st-doc-body').innerHTML = tableRows(d.byDoctor);
     document.getElementById('ns-sum').textContent = d.from + ' ～ ' + d.to + '　共 ' + d.noShowList.length + ' 人';
@@ -1495,9 +1495,9 @@ function loadStats() {
 function kpi(t, v, hl) { return '<div class="kpi' + (hl ? ' hl' : '') + '"><small>' + t + '</small><b>' + v + '</b></div>'; }
 function tableRows(obj) {
   var keys = Object.keys(obj).sort(function(a,b){ return obj[b].total - obj[a].total; });
-  if (!keys.length) return '<tr><td colspan="6" class="empty">無資料</td></tr>';
+  if (!keys.length) return '<tr><td colspan="7" class="empty">無資料</td></tr>';
   return keys.map(function(k){ var r = obj[k]; var base = r.total - r.cancel; var rate = base ? Math.round(r.checked / base * 100) : 0;
-    return '<tr><td>' + esc(k) + '</td><td>' + r.total + '</td><td>' + r.checked + '</td><td><b>' + rate + '%</b></td><td>' + r.cancel + '</td><td>' + r.noShow + '</td></tr>'; }).join('');
+    return '<tr><td>' + esc(k) + '</td><td>' + r.total + '</td><td>' + r.checked + '</td><td><b>' + rate + '%</b></td><td>' + (r.pending || 0) + '</td><td title="含 LINE、電話、展望取消">' + r.cancel + '</td><td>' + r.noShow + '</td></tr>'; }).join('');
 }
 
 // ==================== 醫師名單 ====================
