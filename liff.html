@@ -158,6 +158,11 @@ var API = 'https://script.google.com/macros/s/AKfycby0VcU__CbiQqa0sM_q_iXc5BwWS4
 var LIFF_ID = '2011961586-smsv8LJf'; // LINE Developers → 候診推播 LINE Login channel → LIFF → 建立後貼上（例 2010248499-abcdefgh）
 
 var S = { cfg:null, idToken:'', accessToken:'', uid:'', first:null, slots:null, date:'', slot:'', inLine:false, mode:'first', rv:null };
+// ===== 來源追蹤（影片、官網連結帶 ?src=代碼）：只記通路代碼、院區、醫師、初複診、預約日，不含任何病人資料；寫到獨立的 Google 表單，不經過預約的 Apps Script =====
+var TRK = 'https://docs.google.com/forms/d/e/1FAIpQLScljdSOD4to6JT7wBUe5CRvh04rq6NkI_6IbXq-7LnaWCW4Rw/formResponse';
+var SRC = (function(){ var s = ''; try { s = String(urlParams().src || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40); if (s) sessionStorage.setItem('ec_src', s); else s = sessionStorage.getItem('ec_src') || ''; } catch (e) {} return s; })();
+function track(ev, clinic, doctor, kind, date) { try { var b = new URLSearchParams(); b.append('entry.694985817', [ev, SRC || 'none', clinic || '', doctor || '', kind || '', date || ''].join('|')); fetch(TRK, { method:'POST', mode:'no-cors', body:b, keepalive:true }).catch(function(){}); } catch (e) {} }
+try { if (!sessionStorage.getItem('ec_open')) { sessionStorage.setItem('ec_open', '1'); track('open'); } } catch (e) {}
 function $(id){ return document.getElementById(id); }
 function go(v){ ['home','query','book','rv','notfirst','slot','done'].forEach(function(k){ $('v-'+k).classList.toggle('hidden', k !== v); }); window.scrollTo(0,0); }
 function showErr(id, msg){ var el = $(id); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
@@ -366,6 +371,7 @@ function doBook() {
     $('d-kv').innerHTML = '<span>預約編號</span><b>' + d.id + '</b><span>院區</span><b>' + d.clinicName + '院區</b><span>日期</span><b>' + d.date.replace(/-/g, '/') + '</b><span>時段</span><b>' + d.label + '</b><span>醫師</span><b>' + d.doctor + '</b><span>姓名</span><b>' + f.name + '</b>';
     $('d-line').innerHTML = d.bound ? (d.pushed ? '✓ 預約確認已傳送到您的 LINE，看診前一天也會再提醒。' : '✓ 已連結您的 LINE，看診前一天會提醒您。') : '未連結 LINE：' + (d.bindNote || '') + '。' + (d.lineAddUrl ? '加入金鶯診所 LINE 並綁定，才會收到看診提醒：<a href="' + d.lineAddUrl + '">' + d.lineAddUrl + '</a>' : '');
     telLink($('d-tel'), d.phone); go('done');
+    track('book', d.clinicName, d.doctor, rv ? '複診' : '初診', d.date);
   }, $('s-btn'), '預約中…');
 }
 </script>
