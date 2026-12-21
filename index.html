@@ -987,9 +987,15 @@ function acShow(typed, list, field) {
 function acEnter() { if (S.acList && S.acList.length === 1 && !document.getElementById('acl').classList.contains('hidden')) acPick(0); }
 function acPick(i) {
   var p = S.acList[i]; if (!p) return;
-  var badName = /\uFFFD/.test(p.name || ''); // 展望傳來的姓名含無法辨識字（黑色菱形）→ 不帶入，請櫃檯手動輸入，避免寫進預約紀錄讓展望匯不進去
-  document.getElementById('b-name').value = badName ? '' : p.name; document.getElementById('b-pid').value = p.pid;
-  if (badName) { setTimeout(function(){ toast('展望病歷的姓名含有無法辨識的字（' + p.name + '），請手動輸入正確姓名；打不出的字可用同音字或「○」代替並在備註註明', 'err'); document.getElementById('b-name').focus(); }, 50); }
+  // 展望病歷的姓名含罕見字／造字（傳過來變成黑色菱形 �）→ 2026-12-21 起自動以「○」代替並在備註註明，可直接預約；
+  // 櫃檯打得出正確的字（例：峯、堃、喆）也可以直接把 ○ 改掉
+  var badName = /\uFFFD/.test(p.name || ''), fixedName = badName ? String(p.name).replace(/\uFFFD+/g, '○') : p.name;
+  document.getElementById('b-name').value = fixedName; document.getElementById('b-pid').value = p.pid;
+  if (badName) {
+    var nt = document.getElementById('b-note'), tag = '姓名含罕見字，以○代替（請以展望病歷為準）';
+    if (nt && nt.value.indexOf('罕見字') < 0) nt.value = (nt.value ? nt.value + '；' : '') + tag;
+    setTimeout(function(){ toast('姓名有展望的罕見字，已自動用「○」代替（' + fixedName + '），可以直接按確認預約；打得出正確的字也可以把 ○ 改掉', 'ok'); }, 50);
+  }
   if (p.birth) document.getElementById('b-birth').value = p.birth;
   if (p.phone) document.getElementById('b-phone').value = p.phone;
   if (p.chartNo) document.getElementById('b-chart').value = p.chartNo;
